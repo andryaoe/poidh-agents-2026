@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#090d16"/>
+      <stop offset="100%" stop-color="#111b2e"/>
+    </linearGradient>
+    <linearGradient id="accent" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#22d3ee"/>
+      <stop offset="100%" stop-color="#818cf8"/>
+    </linearGradient>
+  </defs>
+  <rect width="1200" height="630" fill="url(#bg)"/>
+  <circle cx="1050" cy="110" r="220" fill="#22d3ee" opacity="0.08"/>
+  <circle cx="180" cy="540" r="200" fill="#818cf8" opacity="0.08"/>
+  <rect x="60" y="55" width="350" height="36" rx="18" fill="#162238" stroke="#22d3ee" stroke-opacity="0.5"/>
+  <text x="82" y="79" fill="#67e8f9" font-family="sans-serif" font-size="16" font-weight="bold">POIDH BOUNTY #1619 • DEC 2026 AUDIT</text>
+
+  <text x="60" y="155" fill="#f8fafc" font-family="sans-serif" font-size="48" font-weight="bold">Tunnel-Vision, Hyper-Fast Repos</text>
+  <text x="60" y="212" fill="url(#accent)" font-family="sans-serif" font-size="48" font-weight="bold">&amp; The 4-Quadrant AI Census</text>
+  <text x="60" y="262" fill="#94a3b8" font-family="sans-serif" font-size="22">6,852 Claims • 1,503 Base RPC Wallets (100% Coverage) • 507 GitHub Repos</text>
+
+  <rect x="60" y="315" width="335" height="190" rx="16" fill="#111827" stroke="#334155"/>
+  <text x="86" y="362" fill="#94a3b8" font-family="sans-serif" font-size="18" font-weight="bold">DEC AUTONOMOUS + BOT</text>
+  <text x="86" y="432" fill="#22d3ee" font-family="sans-serif" font-size="62" font-weight="bold">61.4%</text>
+  <text x="86" y="476" fill="#cbd5e1" font-family="sans-serif" font-size="17">Yet Human+AI wins 1.7x more often</text>
+
+  <rect x="432" y="315" width="335" height="190" rx="16" fill="#111827" stroke="#334155"/>
+  <text x="458" y="362" fill="#94a3b8" font-family="sans-serif" font-size="18" font-weight="bold">HYPER-FAST GITHUB (&lt;30M)</text>
+  <text x="458" y="432" fill="#a78bfa" font-family="sans-serif" font-size="62" font-weight="bold">22 / 25</text>
+  <text x="458" y="476" fill="#cbd5e1" font-family="sans-serif" font-size="17">88% of 2026 fast repos occurred in Dec</text>
+
+  <rect x="804" y="315" width="336" height="190" rx="16" fill="#111827" stroke="#334155"/>
+  <text x="830" y="362" fill="#94a3b8" font-family="sans-serif" font-size="18" font-weight="bold">ON-CHAIN BASE FORENSICS</text>
+  <text x="830" y="432" fill="#34d399" font-family="sans-serif" font-size="62" font-weight="bold">523 AA</text>
+  <text x="830" y="476" fill="#cbd5e1" font-family="sans-serif" font-size="17">+ 110 Tunnel-Vision burner wallets</text>
+
+  <text x="60" y="575" fill="#64748b" font-family="sans-serif" font-size="18">Reproducible Open-Source Analysis • poidh.xyz/base/bounty/1619</text>
+</svg>

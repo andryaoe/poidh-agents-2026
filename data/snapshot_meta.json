@@ -1,0 +1,9 @@
+{
+  "fetched_at_utc": "2026-12-19T11:57:09.381938+00:00",
+  "source": "https://indexer.poidh.xyz/api/v1",
+  "counts": {
+    "bounties": 2029,
+    "claims": 12604,
+    "transactions": 13700
+  }
+}

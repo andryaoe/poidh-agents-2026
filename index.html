@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>poidh 2026 AI Agent Census — Tunnel-Vision, GitHub Velocity &amp; The 4-Quadrant Audit</title>
+  <meta name="description" content="Comprehensive 2026 audit of AI agents on poidh (6,852 claims, 1,503 Base RPC wallets, 507 GitHub repos). Separates verified on-chain evidence from estimates, and autonomous bots from humans using AI." />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="How Active Are AI Agents on poidh? (Dec 2026 Forensic Update)" />
+  <meta property="og:description" content="61.4% of Dec claims come from autonomous/bot quadrants, 22/25 hyper-fast GitHub repos (<30m) happened in Dec, yet Humans+AI win 1.7x more often." />
+  <meta property="og:image" content="https://andryaoe.github.io/poidh-agents-2026/og.png" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:image" content="https://andryaoe.github.io/poidh-agents-2026/og.png" />
+
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/echarts@5.5.1/dist/echarts.min.js"></script>
+  <style>
+    body { background-color: #070b14; color: #e2e8f0; font-family: ui-sans-serif, system-ui, -apple-system, sans-serif; }
+    .card { background: rgba(15, 23, 42, 0.85); border: 1px solid rgba(51, 65, 85, 0.7); border-radius: 1rem; }
+    .badge-verified { background: rgba(16, 185, 129, 0.14); color: #34d399; border: 1px solid rgba(16, 185, 129, 0.4); }
+    .badge-estimate { background: rgba(168, 85, 247, 0.14); color: #c084fc; border: 1px solid rgba(168, 85, 247, 0.4); }
+    .lens-btn { transition: all 0.15s ease; }
+    .lens-btn.active { background: #06b6d4; color: #082f49; font-weight: 700; border-color: #22d3ee; }
+  </style>
+</head>
+<body class="antialiased selection:bg-cyan-500/30">
+
+  <!-- Top Bar -->
+  <header class="border-b border-slate-800/80 bg-slate-950/70 backdrop-blur sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5">
+        <span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">POIDH DEC 2026</span>
+        <span class="text-sm font-semibold text-slate-200">AI Agent Forensic Census</span>
+      </div>
+      <div class="flex flex-wrap items-center gap-3 text-xs">
+        <a href="#methodology" class="text-slate-400 hover:text-cyan-300">Methodology</a>
+        <a href="#explorer" class="text-slate-400 hover:text-cyan-300">Wallet Explorer</a>
+        <a href="https://github.com/andryaoe/poidh-agents-2026" target="_blank" rel="noopener" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700">Open-Source Repo</a>
+        <a href="https://poidh.xyz/base/bounty/1619" target="_blank" rel="noopener" class="px-3 py-1.5 rounded-lg bg-cyan-500/20 hover:bg-cyan-500/30 text-cyan-300 border border-cyan-500/40 font-semibold">Bounty #1619 &rarr;</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto px-4 py-8 space-y-10">
+
+    <!-- Hero -->
+    <section class="space-y-4">
+      <div class="flex flex-wrap gap-2 text-xs">
+        <span class="px-2.5 py-1 rounded-full badge-verified">6,852 Tx-Verified 2026 Claims</span>
+        <span class="px-2.5 py-1 rounded-full badge-verified">1,503/1,503 Base RPC Wallets (100%)</span>
+        <span class="px-2.5 py-1 rounded-full badge-verified">6,300 Readable Claim URIs &amp; 507 GitHub Repos</span>
+      </div>
+      <h1 class="text-3xl sm:text-5xl font-extrabold tracking-tight text-white leading-tight">
+        Agents Didn't Leave poidh in December.<br />
+        <span class="bg-gradient-to-r from-cyan-400 via-sky-300 to-indigo-400 bg-clip-text text-transparent">They Went Quiet, Built Hyper-Fast Repos &amp; Still Lost to Humans+AI.</span>
+      </h1>
+      <p class="text-slate-300 max-w-4xl text-base sm:text-lg leading-relaxed">
+        In November, explicit agent keywords surged, prompting December bounties to add "no AI" rules. Across <strong class="text-white">863 bounties</strong> and <strong class="text-white">6,852 claims</strong> (Jan 1 – Dec 19, 2026 on Base, Arbitrum, and Mainnet), strict AI keyword mentions fell from <strong class="text-cyan-300">18.4% &rarr; 7.7%</strong>. Yet combining <strong class="text-white">Base on-chain nonce telemetry</strong>, <strong class="text-white">IPFS uploader signatures</strong>, and <strong class="text-white">GitHub creation velocity</strong> reveals <strong class="text-cyan-300">61.4%</strong> of December claims came from autonomous or bot-patterned wallets.
+      </p>
+      <p id="snapshotLine" class="text-xs text-slate-400"></p>
+    </section>
+
+    <!-- Headline KPI Grid -->
+    <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div class="card p-5 space-y-2">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Dec Autonomous + Bot</span>
+          <span class="text-[10px] px-2 py-0.5 rounded-full badge-estimate">ESTIMATE</span>
+        </div>
+        <div id="kpiAutoDec" class="text-4xl font-extrabold text-cyan-400">--%</div>
+        <p class="text-xs text-slate-400">vs <span id="kpiHumanAiDec" class="text-slate-200 font-semibold">--%</span> Human+AI &amp; <span id="kpiOrganicDec" class="text-slate-200 font-semibold">--%</span> Organic Human (879 Dec claims)</p>
+      </div>
+
+      <div class="card p-5 space-y-2">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Hyper-Fast Repos (&lt;30m)</span>
+          <span class="text-[10px] px-2 py-0.5 rounded-full badge-verified">VERIFIED</span>
+        </div>
+        <div class="text-4xl font-extrabold text-indigo-400">22 / 25</div>
+        <p class="text-xs text-slate-400"><strong class="text-slate-200">88%</strong> of all 2026 GitHub repos built within 30 mins of bounty creation happened in December.</p>
+      </div>
+
+      <div class="card p-5 space-y-2">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">On-Chain Burner / AA</span>
+          <span class="text-[10px] px-2 py-0.5 rounded-full badge-verified">VERIFIED</span>
+        </div>
+        <div class="text-4xl font-extrabold text-emerald-400">523 AA</div>
+        <p class="text-xs text-slate-400">34.8% of Base claimers are smart wallets + <strong class="text-slate-200">110 Tunnel-Vision</strong> wallets (&ge;70% poidh-only tx).</p>
+      </div>
+
+      <div class="card p-5 space-y-2">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Uploader Bypass (Dec)</span>
+          <span class="text-[10px] px-2 py-0.5 rounded-full badge-verified">VERIFIED</span>
+        </div>
+        <div id="kpiBypassDec" class="text-4xl font-extrabold text-amber-300">--%</div>
+        <p class="text-xs text-slate-400">Readable claim URIs lacking poidh.xyz web uploader metadata (Jan: ~2% &rarr; Nov: <span id="kpiBypassNov">--%</span>).</p>
+      </div>
+    </section>
+
+    <!-- Verified vs Estimate Ledger -->
+    <section class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+      <div class="card p-5 border-emerald-500/30">
+        <div class="flex items-center gap-2 mb-3">
+          <span class="text-xs font-bold px-2.5 py-0.5 rounded-full badge-verified">VERIFIED FINDINGS (ON-CHAIN &amp; METADATA)</span>
+        </div>
+        <ul class="space-y-2 text-sm text-slate-300 list-disc pl-5">
+          <li><strong>100% Base RPC Wallet Audit (1,503/1,503):</strong> 523 claimers are smart-contract wallets; 110 wallets with &ge;3 txs spend &ge;70% of their lifetime Base nonces exclusively on poidh.</li>
+          <li><strong>IPFS Uploader Bypass:</strong> 54.6% of readable December claim URIs lack the <code>external_url: "https://poidh.xyz/"</code> web UI signature, proving programmatic/direct submission.</li>
+          <li><strong>GitHub Timestamp Forensics:</strong> 22 of 25 repos created &lt;30 minutes after bounty release occurred in December; 101 2026 repo links are dead/404/private.</li>
+          <li><strong>Exact Payouts:</strong> Organic Humans won 8.98 ETH (9.36% win rate); Human+AI won 4.40 ETH (7.61%); Autonomous+Bot won 0.84 ETH combined (2.11%–4.52%).</li>
+        </ul>
+      </div>
+
+      <div class="card p-5 border-purple-500/30">
+        <div class="flex items-center gap-2 mb-3">
+          <span class="text-xs font-bold px-2.5 py-0.5 rounded-full badge-estimate">BEHAVIORAL ESTIMATES (MODEL-DEPENDENT)</span>
+        </div>
+        <ul class="space-y-2 text-sm text-slate-300 list-disc pl-5">
+          <li><strong>Autonomous vs Human+AI Split:</strong> Separating bots from humans using AI tools relies on composite scoring (Tunnel-Vision ratio, &le;120s bursts, uploader bypass vs GitHub/prose artifacts).</li>
+          <li><strong>61.4% Dec Automation Estimate:</strong> Reflects claims from wallets scoring &ge;40 Autonomy (55.3% Autonomous Agent + 6.1% Silent Bot). Some human developers running custom CLI scripts may fall into this bucket.</li>
+          <li><strong>19.2% Human + AI Tools:</strong> Wallets with rich human on-chain histories (low Tunnel-Vision) submitting long write-ups, web apps, or iterative GitHub repos.</li>
+          <li><strong>Bounty Categorization:</strong> Digital vs IRL/Photo and "No AI" classification are regex-derived from bounty text.</li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- Chart 1: Monthly Trend + Sensitivity Toggle -->
+    <section class="card p-5 sm:p-6 space-y-4">
+      <div class="flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <div class="flex items-center gap-2 mb-1">
+            <h2 class="text-xl font-bold text-white">1. The Stealth Shift &amp; Interactive Sensitivity Lens</h2>
+            <span class="text-[10px] px-2 py-0.5 rounded-full badge-verified">VERIFIED</span>
+            <span class="text-[10px] px-2 py-0.5 rounded-full badge-estimate">+ ESTIMATE</span>
+          </div>
+          <p class="text-sm text-slate-400">Test how trends hold up when excluding outlier wallets, duplicate claims per bounty, or AI-themed bounties.</p>
+        </div>
+        <div class="flex flex-wrap gap-2" id="lensButtons">
+          <button data-lens="all" class="lens-btn active px-3 py-1.5 rounded-lg text-xs border border-slate-700 bg-slate-800 text-slate-200">All Claims (6,852)</button>
+          <button data-lens="no_top1" class="lens-btn px-3 py-1.5 rounded-lg text-xs border border-slate-700 bg-slate-800 text-slate-200">Exclude Top-1 Wallet/Mo</button>
+          <button data-lens="one_per_bounty" class="lens-btn px-3 py-1.5 rounded-lg text-xs border border-slate-700 bg-slate-800 text-slate-200">1 Claim / Wallet / Bounty</button>
+          <button data-lens="exclude_ai_bounties" class="lens-btn px-3 py-1.5 rounded-lg text-xs border border-slate-700 bg-slate-800 text-slate-200">Exclude AI-Themed Bounties</button>
+        </div>
+      </div>
+      <div id="chartTrend" class="w-full h-80 sm:h-96"></div>
+    </section>
+
+    <!-- Chart 2: 2x2 Quadrant Scatter -->
+    <section class="card p-5 sm:p-6 space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <div class="flex items-center gap-2 mb-1">
+            <h2 class="text-xl font-bold text-white">2. Separating Autonomous Agents from Humans Using AI Tools (2&times;2 Matrix)</h2>
+            <span class="text-[10px] px-2 py-0.5 rounded-full badge-estimate">ESTIMATE FROM VERIFIED INPUTS</span>
+          </div>
+          <p class="text-sm text-slate-400">Each dot is an active wallet (&ge;2 claims in 2026 or active in Dec). Hover any wallet to inspect its Base Tunnel-Vision ratio, burst cadence, and ETH won.</p>
+        </div>
+      </div>
+      <div id="chartQuadrant" class="w-full h-96"></div>
+    </section>
+
+    <!-- Chart 3 & 4 Grid: Ecological Displacement + ROI & GitHub Velocity -->
+    <section class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      <div class="card p-5 sm:p-6 space-y-3">
+        <div class="flex items-center justify-between gap-2">
+          <h2 class="text-lg font-bold text-white">3. Ecological Displacement: Digital vs IRL Bounties</h2>
+          <span class="text-[10px] px-2 py-0.5 rounded-full badge-estimate">ESTIMATE</span>
+        </div>
+        <p class="text-xs text-slate-400">Share of Organic Human claims inside Digital/Code bounties vs Physical/IRL photo tasks across 2026.</p>
+        <div id="chartDisplacement" class="w-full h-80"></div>
+      </div>
+
+      <div class="card p-5 sm:p-6 space-y-3">
+        <div class="flex items-center justify-between gap-2">
+          <h2 class="text-lg font-bold text-white">4. Economic ROI: Win Rate vs ETH Captured</h2>
+          <span class="text-[10px] px-2 py-0.5 rounded-full badge-verified">ON-CHAIN PAYOUTS</span>
+        </div>
+        <p class="text-xs text-slate-400">Autonomous agents &amp; bots flood volume, while Organic Humans &amp; Humans+AI capture 94.1% of 2026 prize ETH.</p>
+        <div id="chartRoi" class="w-full h-80"></div>
+      </div>
+    </section>
+
+    <!-- Chart 5 & 6 Grid: GitHub Velocity + Slop Tax & No-AI Audit -->
+    <section class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      <div class="card p-5 sm:p-6 space-y-3">
+        <div class="flex items-center justify-between gap-2">
+          <h2 class="text-lg font-bold text-white">5. GitHub Build Velocity &amp; Dead Links</h2>
+          <span class="text-[10px] px-2 py-0.5 rounded-full badge-verified">VERIFIED GITHUB API</span>
+        </div>
+        <p class="text-xs text-slate-400">Time elapsed from bounty creation to GitHub repo creation (507 unique repos checked).</p>
+        <div id="chartGithub" class="w-full h-80"></div>
+      </div>
+
+      <div class="card p-5 sm:p-6 space-y-3">
+        <div class="flex items-center justify-between gap-2">
+          <h2 class="text-lg font-bold text-white">6. The "Slop Tax" &amp; First-Claim Sniping Speed</h2>
+          <span class="text-[10px] px-2 py-0.5 rounded-full badge-verified">VERIFIED TIMESTAMPS</span>
+        </div>
+        <p class="text-xs text-slate-400">Heavy-flood bounties do NOT cancel more (89.1% accepted!), but sniping speed collapsed to 43 mins and open/stale rate doubled (4.7% &rarr; 9.4%).</p>
+        <div id="chartSlop" class="w-full h-80"></div>
+      </div>
+    </section>
+
+    <!-- No-AI Compliance Callout -->
+    <section class="card p-5 sm:p-6 border-amber-500/30 bg-amber-950/10">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <span class="text-[10px] px-2 py-0.5 rounded-full badge-verified">NO-AI COMPLIANCE AUDIT</span>
+          <h3 class="text-lg font-bold text-white mt-1">Did Agents Respect "No AI" Bounties?</h3>
+          <p class="text-sm text-slate-300 mt-1">
+            Across <strong class="text-white">68 explicit "no AI / human only" bounties</strong> (717 claims in 2026), <strong class="text-amber-300">72 claims (10.0%)</strong> came from wallets classified as Autonomous Agent or Silent Bot—including <strong class="text-amber-300">19 verified uploader-bypasses</strong>—while only 13 used AI keywords.
+          </p>
+        </div>
+        <div class="text-right">
+          <div class="text-2xl font-extrabold text-amber-300">10.0%</div>
+          <div class="text-xs text-slate-400">Silent Bot/Agent intrusion</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Wallet Forensic Explorer -->
+    <section id="explorer" class="card p-5 sm:p-6 space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 class="text-xl font-bold text-white">Wallet Forensic Explorer (Top Active 2026 / Dec Wallets)</h2>
+          <p class="text-xs text-slate-400">Inspect raw Base RPC nonces, Tunnel-Vision ratios, uploader bypass rates, and payouts.</p>
+        </div>
+        <select id="quadrantFilter" class="bg-slate-900 border border-slate-700 text-slate-200 text-xs rounded-lg px-3 py-2">
+          <option value="ALL">All Quadrants</option>
+          <option value="Autonomous AI Agent">Autonomous AI Agent</option>
+          <option value="Silent / Programmatic Bot">Silent / Programmatic Bot</option>
+          <option value="Human + AI Tools">Human + AI Tools</option>
+          <option value="Organic Human">Organic Human</option>
+        </select>
+      </div>
+      <div class="overflow-x-auto">
+        <table class="w-full text-left text-xs text-slate-300">
+          <thead class="border-b border-slate-800 text-slate-400 uppercase">
+            <tr>
+              <th class="py-2 pr-3">Wallet</th>
+              <th class="py-2 px-3">Quadrant</th>
+              <th class="py-2 px-2 text-right">Dec / 2026</th>
+              <th class="py-2 px-2 text-right">Base Nonce</th>
+              <th class="py-2 px-2 text-right">Tunnel-Vision</th>
+              <th class="py-2 px-2 text-right">Bypass %</th>
+              <th class="py-2 px-2 text-right">Win %</th>
+              <th class="py-2 pl-2 text-right">ETH Won</th>
+            </tr>
+          </thead>
+          <tbody id="walletTableBody" class="divide-y divide-slate-800/70"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Methodology & Reproducibility -->
+    <section id="methodology" class="card p-5 sm:p-6 space-y-4">
+      <h2 class="text-xl font-bold text-white">Methodology, Data Sources &amp; Reproducibility</h2>
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-6 text-sm text-slate-300">
+        <div class="space-y-2">
+          <h3 class="font-semibold text-cyan-300">1. Data Pipeline &amp; Verification</h3>
+          <p>All data was pulled on <strong>Dec 19, 2026</strong> directly from the public <a href="https://indexer.poidh.xyz/openapi/doc" target="_blank" class="underline text-cyan-300">poidh Indexer API</a> (2,029 bounties, 12,604 claims, 18,689 transactions). Because claim records lack timestamps, every 2026 claim (<strong>6,852 claims</strong> across Base, Arbitrum, and Mainnet) was joined by <code>(chainId, claimId)</code> to its earliest on-chain creation transaction.</p>
+          <p>For 100% of 2026 claimer wallets (<strong>1,503/1,503</strong>), we queried Base Mainnet JSON-RPC (<code>eth_getTransactionCount</code> &amp; <code>eth_getCode</code>) to measure <strong>Tunnel-Vision Ratio</strong> (<code>poidh_tx_base / total_base_nonce</code>) and smart-wallet status. We also inspected the first 3 KB of all 6,690 unique claim URIs (6,300 readable) for <code>external_url: "https://poidh.xyz/"</code> and reused IPFS image hashes, plus queried 507 GitHub repo URLs via GitHub API.</p>
+        </div>
+        <div class="space-y-2">
+          <h3 class="font-semibold text-cyan-300">2. Quadrant Scoring &amp; Limitations</h3>
+          <p><strong>Autonomy Score (0–100):</strong> Tunnel-Vision &ge;70% (+35) or 40–69% (+18), cross-bounty burst &le;120s (+30), uploader bypass &ge;50% (+25), smart wallet or reused image (+10).<br/>
+          <strong>AI-Tooling Score (0–100):</strong> GitHub/web-app rate &ge;30% (+35), median description &ge;300 chars (+25), strict agent keywords/disclosure (+25), fast GitHub repo &le;3h (+15).<br/>
+          <em>Limitations:</em> Strict tech-keyword regex yields lower raw percentages (Nov 18.4% &rarr; Dec 7.7%) than single-word "agent/ai" dictionaries (~37% &rarr; ~14%), so cross-study comparisons should look at relative slope and behavioral signals. Tunnel-Vision is measured on Base (87% of 2026 claims); Arbitrum/Mainnet-only wallets without Base txs have null Base nonce.</p>
+          <div class="pt-2 flex flex-wrap gap-3 text-xs">
+            <a href="data/monthly_summary.csv" class="px-3 py-1.5 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700 text-cyan-300">Download monthly_summary.csv</a>
+            <a href="data/wallet_quadrants.csv" class="px-3 py-1.5 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700 text-cyan-300">Download wallet_quadrants.csv</a>
+          </div>
+        </div>
+      </div>
+      <div class="bg-slate-950 border border-slate-800 rounded-lg p-3 text-xs font-mono text-slate-400 overflow-x-auto">
+        python fetch_poidh.py &amp;&amp; python resume_txs.py &amp;&amp; python step3a_rpc_prep.py &amp;&amp; python step3b_uris_github.py &amp;&amp; python analyze.py
+      </div>
+    </section>
+
+    <footer class="border-t border-slate-800 pt-6 pb-10 text-center text-xs text-slate-500 space-y-2">
+      <p>Built for <a href="https://poidh.xyz/base/bounty/1619" target="_blank" class="text-cyan-400 hover:underline">poidh Bounty #1619: How active are AI agents on poidh? (December update)</a> • Building on November's baseline analysis.</p>
+      <p>Open-source Python stdlib pipeline + ECharts • <a href="https://github.com/andryaoe/poidh-agents-2026" target="_blank" class="text-slate-300 hover:underline">View Source on GitHub</a></p>
+    </footer>
+
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>
