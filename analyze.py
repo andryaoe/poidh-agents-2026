@@ -1,6 +1,5 @@
 import csv
 import json
-import os
 import re
 from collections import Counter, defaultdict
 from datetime import datetime, timezone
@@ -20,14 +19,12 @@ with open("data/github_repos.json", "r", encoding="utf-8") as f:
 with open("data/snapshot_meta.json", "r", encoding="utf-8") as f:
     snapshot_meta = json.load(f)
 
-# Index bounties by (chainId, id) with fallback (chainId, onChainId)
 bounty_by_id = {(b.get("chainId"), b.get("id")): b for b in all_bounties}
 bounty_by_onchain = {(b.get("chainId"), b.get("onChainId")): b for b in all_bounties}
 
 def get_bounty(c):
     return bounty_by_id.get((c.get("chainId"), c.get("bountyId"))) or bounty_by_onchain.get((c.get("chainId"), c.get("bountyId")))
 
-# Regex patterns (terdokumentasi & transparan)
 KW_AGENT_RE = re.compile(
     r"\b(ai\s+agent|autonomous\s+agent|ai-powered|llm|gpt-?4|gpt-?5|claude|openai|anthropic|gemini|deepseek|langchain|autogpt|agentic|mcp|skill\.md)\b",
     re.I,
@@ -61,22 +58,16 @@ def classify_bounty(b):
         cat = "General / Other"
     return {"category": cat, "is_no_ai": is_no_ai, "is_ai_themed": is_ai_themed}
 
-bounty_meta_map = {}
-for b in all_bounties:
-    bounty_meta_map[(b.get("chainId"), b.get("id"))] = classify_bounty(b)
+bounty_meta_map = {(b.get("chainId"), b.get("id")): classify_bounty(b) for b in all_bounties}
 
-# Hitung image_ref reuse lintas bounty
 img_bounties = defaultdict(set)
 for c in claims_2026:
-    u = (c.get("url") or "").strip()
-    um = uri_meta.get(u, {})
+    um = uri_meta.get((c.get("url") or "").strip(), {})
     iref = um.get("image_ref") or ""
     if iref:
         img_bounties[iref].add((c.get("chainId"), c.get("bountyId")))
-
 reused_images = {iref for iref, bset in img_bounties.items() if len(bset) >= 2}
 
-# Hitung machine cadence per wallet (<120s antara dua klaim di bounty berbeda)
 claims_by_wallet = defaultdict(list)
 for c in claims_2026:
     w = (c.get("issuer") or "").lower()
@@ -86,27 +77,21 @@ for c in claims_2026:
 wallet_cadence = {}
 claim_burst_set = set()
 for w, clist in claims_by_wallet.items():
-    clist_sorted = sorted(clist, key=lambda x: x["createdAt"])
-    min_diff_bounty_gap = None
+    cs = sorted(clist, key=lambda x: x["createdAt"])
+    min_gap = None
     burst_hits = 0
-    for idx in range(1, len(clist_sorted)):
-        prev_c = clist_sorted[idx - 1]
-        cur_c = clist_sorted[idx]
-        if (prev_c.get("chainId"), prev_c.get("bountyId")) != (cur_c.get("chainId"), cur_c.get("bountyId")):
-            gap = cur_c["createdAt"] - prev_c["createdAt"]
-            if min_diff_bounty_gap is None or gap < min_diff_bounty_gap:
-                min_diff_bounty_gap = gap
+    for idx in range(1, len(cs)):
+        p, cur = cs[idx - 1], cs[idx]
+        if (p.get("chainId"), p.get("bountyId")) != (cur.get("chainId"), cur.get("bountyId")):
+            gap = cur["createdAt"] - p["createdAt"]
+            if min_gap is None or gap < min_gap:
+                min_gap = gap
             if gap <= 120:
                 burst_hits += 1
-                claim_burst_set.add((prev_c.get("chainId"), prev_c.get("id")))
-                claim_burst_set.add((cur_c.get("chainId"), cur_c.get("id")))
-    wallet_cadence[w] = {
-        "min_gap_sec": min_diff_bounty_gap,
-        "has_burst_120s": burst_hits > 0,
-        "burst_hits": burst_hits,
-    }
+                claim_burst_set.add((p.get("chainId"), p.get("id")))
+                claim_burst_set.add((cur.get("chainId"), cur.get("id")))
+    wallet_cadence[w] = {"min_gap_sec": min_gap, "has_burst_120s": burst_hits > 0}
 
-# Enrich setiap claim dengan sinyal terverifikasi & GitHub velocity
 enriched_claims = []
 gh_velocity_records = []
 
@@ -114,8 +99,7 @@ for c in claims_2026:
     w = (c.get("issuer") or "").lower()
     u = (c.get("url") or "").strip()
     um = uri_meta.get(u, {})
-    title = c.get("title") or ""
-    desc = c.get("description") or ""
+    title, desc = c.get("title") or "", c.get("description") or ""
     blob = f"{title} {desc} {u}"
     b = get_bounty(c)
     bm = bounty_meta_map.get((b.get("chainId"), b.get("id"))) if b else {"category": "General / Other", "is_no_ai": False, "is_ai_themed": False}
@@ -144,7 +128,7 @@ for c in claims_2026:
         gd = gh_repos.get(slug)
         if gd:
             if not gd.get("ok"):
-                gh_velocity_records.append({"month": c["month"], "slug": slug, "bucket": "Dead / 404 / Private", "lag_mins": None, "wallet": w})
+                gh_velocity_records.append({"month": c["month"], "slug": slug, "bucket": "Dead / 404 / Private", "lag_mins": None})
             elif b and b.get("createdAt"):
                 lag_mins = round((gd["created_at"] - int(b["createdAt"])) / 60.0, 1)
                 if lag_mins < 0:
@@ -157,12 +141,12 @@ for c in claims_2026:
                     fast_gh = True
                 else:
                     bucket = "Iterative (>3h)"
-                gh_velocity_records.append({"month": c["month"], "slug": slug, "bucket": bucket, "lag_mins": lag_mins, "wallet": w})
+                gh_velocity_records.append({"month": c["month"], "slug": slug, "bucket": bucket, "lag_mins": lag_mins})
 
-    onchain = wallet_onchain.get(w, {})
-    tv_ratio = onchain.get("tunnel_vision_ratio")
-    is_tv_wallet = bool(tv_ratio is not None and tv_ratio >= 0.70 and onchain.get("poidh_tx_base", 0) >= 3)
-    is_smart = bool(onchain.get("is_contract_on_base"))
+    oc = wallet_onchain.get(w, {})
+    is_smart = bool(oc.get("is_contract_on_base"))
+    tv_ratio = None if is_smart else oc.get("tunnel_vision_ratio")
+    is_tv_eoa = bool((not is_smart) and tv_ratio is not None and tv_ratio >= 0.70 and oc.get("poidh_tx_base", 0) >= 3)
     in_cadence = (c.get("chainId"), c.get("id")) in claim_burst_set or wallet_cadence[w]["has_burst_120s"]
 
     amt_eth = 0.0
@@ -192,14 +176,24 @@ for c in claims_2026:
         "hasWebapp": has_webapp,
         "fastGh": fast_gh,
         "cadenceWallet": in_cadence,
-        "tvWallet": is_tv_wallet,
+        "tvEoa": is_tv_eoa,
         "smartWallet": is_smart,
         "bountyCat": bm["category"],
         "bountyNoAi": bm["is_no_ai"],
         "bountyAiThemed": bm["is_ai_themed"],
     })
 
-# Skor Kuadran 2x2 per Wallet (Behavioral Estimate berbasis input terverifikasi)
+# Hitung jumlah klaim per bounty & apakah bounty sudah settled (ada pemenang) untuk Fair-Share Win Rate
+claims_by_bounty = defaultdict(list)
+for ec in enriched_claims:
+    claims_by_bounty[ec["bountyKey"]].append(ec)
+
+settled_bounties = {bk for bk, clist in claims_by_bounty.items() if any(x["isAccepted"] for x in clist)}
+for ec in enriched_claims:
+    b_len = len(claims_by_bounty[ec["bountyKey"]])
+    ec["fairShareProb"] = (1.0 / b_len) if (ec["bountyKey"] in settled_bounties and b_len > 0) else None
+
+# Skor Kuadran 2x2 (Tanpa menghukum Smart Wallet poidh!)
 wallet_stats = {}
 by_w = defaultdict(list)
 for ec in enriched_claims:
@@ -208,9 +202,9 @@ for ec in enriched_claims:
 for w, clist in by_w.items():
     n = len(clist)
     oc = wallet_onchain.get(w, {})
-    tv = oc.get("tunnel_vision_ratio")
-    poidh_base = oc.get("poidh_tx_base", 0)
     is_smart = bool(oc.get("is_contract_on_base"))
+    tv = None if is_smart else oc.get("tunnel_vision_ratio")
+    poidh_base = oc.get("poidh_tx_base", 0)
     cad = wallet_cadence.get(w, {})
 
     readable_n = sum(1 for x in clist if x["readable"])
@@ -222,9 +216,9 @@ for w, clist in by_w.items():
     lens = sorted(x["descLen"] for x in clist)
     med_len = lens[n // 2]
 
-    # Autonomy Score (0-100)
+    # Autonomy Score (0-100) - strictly machine/EOA/bypass signals (NO smart-wallet penalty!)
     autonomy = 0
-    if tv is not None and poidh_base >= 3:
+    if (not is_smart) and tv is not None and poidh_base >= 3:
         if tv >= 0.70:
             autonomy += 35
         elif tv >= 0.40:
@@ -232,14 +226,13 @@ for w, clist in by_w.items():
     if cad.get("has_burst_120s"):
         autonomy += 30
     if bypass_rate >= 0.50 and readable_n >= 1:
-        autonomy += 25
+        autonomy += 30
     elif bypass_rate > 0 and readable_n >= 1:
-        autonomy += 10
-    if is_smart or reuse_rate >= 0.30:
-        autonomy += 10
+        autonomy += 12
+    if reuse_rate >= 0.30 and n >= 2:
+        autonomy += 15
     autonomy = min(100, autonomy)
 
-    # AI-Tooling / Artifact Score (0-100)
     ai_tool = 0
     if art_rate >= 0.30:
         ai_tool += 35
@@ -277,7 +270,7 @@ for w, clist in by_w.items():
         "wins": wins,
         "winRate": round(wins / n * 100, 2),
         "ethWon": round(eth_won, 4),
-        "baseNonce": oc.get("base_nonce"),
+        "baseNonce": None if is_smart else oc.get("base_nonce"),
         "poidhTxBase": poidh_base,
         "tunnelVision": tv,
         "isSmartWallet": is_smart,
@@ -293,7 +286,6 @@ for w, clist in by_w.items():
 for ec in enriched_claims:
     ec["quadrant"] = wallet_stats[ec["wallet"]]["quadrant"]
 
-# Sensitivity Lenses
 months = sorted({ec["month"] for ec in enriched_claims})
 
 def compute_monthly(subset_claims):
@@ -320,8 +312,7 @@ def compute_monthly(subset_claims):
             "cadencePct": round(sum(1 for x in rows if x["cadenceWallet"]) / n * 100, 1),
             "githubPct": round(sum(1 for x in rows if x["hasGithub"]) / n * 100, 1),
             "webappPct": round(sum(1 for x in rows if x["hasWebapp"]) / n * 100, 1),
-            "tunnelVisionPct": round(sum(1 for x in rows if x["tvWallet"]) / n * 100, 1),
-            "smartWalletPct": round(sum(1 for x in rows if x["smartWallet"]) / n * 100, 1),
+            "tunnelVisionPct": round(sum(1 for x in rows if x["tvEoa"]) / n * 100, 1),
             "qAutonomousPct": round(q_counts["Autonomous AI Agent"] / n * 100, 1),
             "qBotPct": round(q_counts["Silent / Programmatic Bot"] / n * 100, 1),
             "qHumanAiPct": round(q_counts["Human + AI Tools"] / n * 100, 1),
@@ -329,7 +320,6 @@ def compute_monthly(subset_claims):
         })
     return out
 
-# Lens 2: Exclude top-1 busiest wallet per month
 no_top1_claims = []
 for m in months:
     m_rows = [x for x in enriched_claims if x["month"] == m]
@@ -337,7 +327,6 @@ for m in months:
         top_w = Counter(x["wallet"] for x in m_rows).most_common(1)[0][0]
         no_top1_claims.extend(x for x in m_rows if x["wallet"] != top_w)
 
-# Lens 3: Max 1 claim per (wallet, bounty)
 seen_wb = set()
 one_per_bounty_claims = []
 for x in sorted(enriched_claims, key=lambda r: r["createdAt"]):
@@ -346,7 +335,6 @@ for x in sorted(enriched_claims, key=lambda r: r["createdAt"]):
         seen_wb.add(k)
         one_per_bounty_claims.append(x)
 
-# Lens 4: Exclude AI-themed bounties
 no_ai_bounty_claims = [x for x in enriched_claims if not x["bountyAiThemed"]]
 
 lenses = {
@@ -356,7 +344,37 @@ lenses = {
     "exclude_ai_bounties": compute_monthly(no_ai_bounty_claims),
 }
 
-# Ecological Displacement (Digital vs IRL per month)
+# Negative-Set Self-Check: Physical/IRL photo tasks from non-declaring, non-code wallets
+neg_irl_claims = [
+    x for x in enriched_claims
+    if x["bountyCat"] == "Physical / IRL / Photo"
+    and not x["hasGithub"] and not x["hasWebapp"] and not x["hasKw"] and not x["hasDisclosure"]
+]
+neg_flagged = sum(1 for x in neg_irl_claims if x["quadrant"] in ("Autonomous AI Agent", "Silent / Programmatic Bot"))
+neg_validation = {
+    "irlSampleClaims": len(neg_irl_claims),
+    "flaggedAutoOrBot": neg_flagged,
+    "falseFlagUpperBoundPct": round(neg_flagged / len(neg_irl_claims) * 100, 2) if neg_irl_claims else 0.0,
+}
+
+# Per-day rate comparison (Nov 30.0 days vs Dec partial days)
+dec_max_ts = max(x["createdAt"] for x in enriched_claims if x["month"] == "2026-12")
+dec_start_ts = int(datetime(2026, 12, 1, 0, 0, 0, tzinfo=timezone.utc).timestamp())
+dec_days = max(1.0, (dec_max_ts - dec_start_ts) / 86400.0)
+
+nov_claims_list = [x for x in enriched_claims if x["month"] == "2026-11"]
+dec_claims_list = [x for x in enriched_claims if x["month"] == "2026-12"]
+daily_rates = {
+    "decDaysElapsed": round(dec_days, 2),
+    "novClaimsPerDay": round(len(nov_claims_list) / 30.0, 1),
+    "decClaimsPerDay": round(len(dec_claims_list) / dec_days, 1),
+    "novBypassPerDay": round(sum(1 for x in nov_claims_list if x["uploaderBypass"]) / 30.0, 1),
+    "decBypassPerDay": round(sum(1 for x in dec_claims_list if x["uploaderBypass"]) / dec_days, 1),
+    "novAutoBotPerDay": round(sum(1 for x in nov_claims_list if x["quadrant"] in ("Autonomous AI Agent", "Silent / Programmatic Bot")) / 30.0, 1),
+    "decAutoBotPerDay": round(sum(1 for x in dec_claims_list if x["quadrant"] in ("Autonomous AI Agent", "Silent / Programmatic Bot")) / dec_days, 1),
+}
+
+# Displacement & Slop Tax
 displacement = []
 for m in months:
     m_rows = [x for x in enriched_claims if x["month"] == m]
@@ -372,12 +390,7 @@ for m in months:
         "irlAutoBotPct": round(sum(1 for x in irl if x["quadrant"] in ("Autonomous AI Agent", "Silent / Programmatic Bot")) / len(irl) * 100, 1) if irl else 0.0,
     })
 
-# Slop Tax & Bounty Outcome Analysis (Bounties created Jan 1 - Dec 10 2026 so they had >=9 days to settle)
 DEC_10_TS = int(datetime(2026, 12, 10, 0, 0, 0, tzinfo=timezone.utc).timestamp())
-claims_by_bounty = defaultdict(list)
-for ec in enriched_claims:
-    claims_by_bounty[ec["bountyKey"]].append(ec)
-
 slop_buckets = defaultdict(lambda: {"bounties": 0, "accepted": 0, "canceled": 0, "openStale": 0, "firstClaimMins": []})
 no_ai_audit = {"bounties": 0, "claims": 0, "autoBotClaims": 0, "bypassClaims": 0, "humanAiClaims": 0, "keywordClaims": 0}
 
@@ -396,7 +409,6 @@ for b in bounties_2026:
 
     if int(b["createdAt"]) > DEC_10_TS:
         continue
-
     fast_flood = sum(1 for x in b_claims if (x["createdAt"] - int(b["createdAt"])) <= 7200)
     if len(b_claims) == 0:
         bkt = "0 Claims"
@@ -415,27 +427,23 @@ for b in bounties_2026:
         slop_buckets[bkt]["canceled"] += 1
     else:
         slop_buckets[bkt]["openStale"] += 1
-
     if b_claims:
-        mins = max(0.0, (b_claims[0]["createdAt"] - int(b["createdAt"])) / 60.0)
-        slop_buckets[bkt]["firstClaimMins"].append(mins)
+        slop_buckets[bkt]["firstClaimMins"].append(max(0.0, (b_claims[0]["createdAt"] - int(b["createdAt"])) / 60.0))
 
 slop_summary = []
 for bkt in ["Low Competition (1-4 claims)", "Moderate (5-14 claims)", "Heavy Flood (>=5 in 2h or >=15 total)", "0 Claims"]:
     d = slop_buckets[bkt]
     tot = d["bounties"] or 1
     fc = sorted(d["firstClaimMins"])
-    med_fc = round(fc[len(fc) // 2], 1) if fc else None
     slop_summary.append({
         "bucket": bkt,
         "bounties": d["bounties"],
         "acceptedPct": round(d["accepted"] / tot * 100, 1),
         "canceledPct": round(d["canceled"] / tot * 100, 1),
         "openStalePct": round(d["openStale"] / tot * 100, 1),
-        "medianFirstClaimMins": med_fc,
+        "medianFirstClaimMins": round(fc[len(fc) // 2], 1) if fc else None,
     })
 
-# Time-to-First-Claim trend by month
 first_claim_trend = []
 for m in months:
     m_bounties = [b for b in bounties_2026 if datetime.fromtimestamp(int(b["createdAt"]), tz=timezone.utc).strftime("%Y-%m") == m]
@@ -445,19 +453,18 @@ for m in months:
         if bc:
             lags.append(max(0.0, (bc[0]["createdAt"] - int(b["createdAt"])) / 60.0))
     lags.sort()
-    first_claim_trend.append({
-        "month": m,
-        "bountiesWithClaims": len(lags),
-        "medianFirstClaimMins": round(lags[len(lags) // 2], 1) if lags else None,
-    })
+    first_claim_trend.append({"month": m, "bountiesWithClaims": len(lags), "medianFirstClaimMins": round(lags[len(lags) // 2], 1) if lags else None})
 
-# Win Rate & ETH by Quadrant
+# Quadrant Summary + Fair-Share Expected Win Rate
 quadrant_summary = []
 for q in ["Organic Human", "Human + AI Tools", "Silent / Programmatic Bot", "Autonomous AI Agent"]:
     q_claims = [x for x in enriched_claims if x["quadrant"] == q]
     q_wallets = [ws for ws in wallet_stats.values() if ws["quadrant"] == q]
     wins = sum(1 for x in q_claims if x["isAccepted"])
     eth = sum(x["ethWon"] for x in q_claims)
+    settled_q = [x for x in q_claims if x["fairShareProb"] is not None]
+    fair_wr = round(sum(x["fairShareProb"] for x in settled_q) / len(settled_q) * 100, 2) if settled_q else 0.0
+    settled_actual_wr = round(sum(1 for x in settled_q if x["isAccepted"]) / len(settled_q) * 100, 2) if settled_q else 0.0
     quadrant_summary.append({
         "quadrant": q,
         "wallets": len(q_wallets),
@@ -465,10 +472,11 @@ for q in ["Organic Human", "Human + AI Tools", "Silent / Programmatic Bot", "Aut
         "decClaims": sum(1 for x in q_claims if x["month"] == "2026-12"),
         "wins": wins,
         "winRatePct": round(wins / len(q_claims) * 100, 2) if q_claims else 0.0,
+        "settledActualWinPct": settled_actual_wr,
+        "fairShareWinPct": fair_wr,
         "ethWon": round(eth, 4),
     })
 
-# GitHub Velocity Summary
 gh_vel_counts = Counter(r["bucket"] for r in gh_velocity_records)
 gh_vel_dec = Counter(r["bucket"] for r in gh_velocity_records if r["month"] == "2026-12")
 gh_velocity_summary = [
@@ -476,30 +484,23 @@ gh_velocity_summary = [
     for k in ["Pre-existing Repo (<0m)", "Hyper-fast (0-30m)", "Fast (30m-3h)", "Iterative (>3h)", "Dead / 404 / Private"]
 ]
 
-# Top Scatter Sample (semua wallet dengan >= 2 klaim atau aktif di Desember untuk scatter kuadran)
-scatter_wallets = [
-    ws for ws in wallet_stats.values()
-    if ws["claims2026"] >= 2 or ws["claimsDec"] >= 1
-]
-top_forensic_wallets = sorted(
-    wallet_stats.values(),
-    key=lambda x: (x["claimsDec"], x["claims2026"]),
-    reverse=True,
-)[:35]
+scatter_wallets = [ws for ws in wallet_stats.values() if ws["claims2026"] >= 2 or ws["claimsDec"] >= 1]
+all_wallets_sorted = sorted(wallet_stats.values(), key=lambda x: (x["claimsDec"], x["claims2026"]), reverse=True)
 
-# Export reproducible CSVs
 with open("data/monthly_summary.csv", "w", newline="", encoding="utf-8") as f:
     writer = csv.DictWriter(f, fieldnames=list(lenses["all"][0].keys()))
     writer.writeheader()
     writer.writerows(lenses["all"])
 
 with open("data/wallet_quadrants.csv", "w", newline="", encoding="utf-8") as f:
-    writer = csv.DictWriter(f, fieldnames=list(top_forensic_wallets[0].keys()))
+    writer = csv.DictWriter(f, fieldnames=list(all_wallets_sorted[0].keys()))
     writer.writeheader()
-    writer.writerows(sorted(wallet_stats.values(), key=lambda x: x["claims2026"], reverse=True))
+    writer.writerows(all_wallets_sorted)
 
 nov_row = next(r for r in lenses["all"] if r["month"] == "2026-11")
 dec_row = next(r for r in lenses["all"] if r["month"] == "2026-12")
+eoa_count = sum(1 for v in wallet_onchain.values() if not v.get("is_contract_on_base"))
+tv_eoa_count = sum(1 for ws in wallet_stats.values() if (not ws["isSmartWallet"]) and ws["tunnelVision"] is not None and ws["tunnelVision"] >= 0.70 and ws["poidhTxBase"] >= 3)
 
 dashboard = {
     "meta": {
@@ -508,6 +509,8 @@ dashboard = {
         "totalClaims2026": len(enriched_claims),
         "uniqueWallets2026": len(wallet_stats),
         "rpcCoverageWallets": len(wallet_onchain),
+        "eoaWalletsBase": eoa_count,
+        "smartWalletsBase": len(wallet_onchain) - eoa_count,
         "uriReadable2026": sum(1 for x in enriched_claims if x["readable"]),
         "githubReposChecked": len(gh_repos),
     },
@@ -519,10 +522,13 @@ dashboard = {
         "decAutoPlusBotPct": round(dec_row["qAutonomousPct"] + dec_row["qBotPct"], 1),
         "decHumanAiPct": dec_row["qHumanAiPct"],
         "decOrganicPct": dec_row["qOrganicPct"],
-        "smartWalletsBase": sum(1 for v in wallet_onchain.values() if v.get("is_contract_on_base")),
-        "tunnelVisionWallets": sum(1 for ws in wallet_stats.values() if ws["tunnelVision"] is not None and ws["tunnelVision"] >= 0.70 and ws["poidhTxBase"] >= 3),
+        "tunnelVisionEoaWallets": tv_eoa_count,
+        "eoaWalletsBase": eoa_count,
+        "smartWalletsBase": len(wallet_onchain) - eoa_count,
         "reusedImageClaimsDec": sum(1 for x in enriched_claims if x["month"] == "2026-12" and x["imgReuse"]),
     },
+    "dailyRates": daily_rates,
+    "negValidation": neg_validation,
     "lenses": lenses,
     "quadrantSummary": quadrant_summary,
     "displacement": displacement,
@@ -531,21 +537,17 @@ dashboard = {
     "noAiAudit": no_ai_audit,
     "githubVelocity": gh_velocity_summary,
     "scatterWallets": scatter_wallets,
-    "topWallets": top_forensic_wallets,
+    "allWallets": all_wallets_sorted,
 }
 
 with open("data/dashboard.json", "w", encoding="utf-8") as f:
     json.dump(dashboard, f)
 
-print("=== ANALYSIS COMPLETE ===")
+print("=== UPDATED ANALYSIS COMPLETE ===")
 print("Headlines:", json.dumps(dashboard["headlines"], indent=2))
-print("\nQuadrant Summary:")
+print("Daily Rates:", daily_rates)
+print("2026 IRL Negative Validation:", neg_validation)
+print("Quadrant Summary (incl. Fair-Share):")
 for q in quadrant_summary:
     print(" ", q)
-print("\nGitHub Velocity:")
-for g in gh_velocity_summary:
-    print(" ", g)
-print("\nSlop Tax Summary:")
-for s in slop_summary:
-    print(" ", s)
-print("\nNo-AI Bounty Audit:", no_ai_audit)
+print("No-AI Audit:", no_ai_audit)
